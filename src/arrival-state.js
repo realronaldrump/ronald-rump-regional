@@ -1,4 +1,4 @@
-import {Vector3} from 'three';
+import {MeshStandardMaterial,Vector3} from 'three';
 import {AIRPORT_GEO,CONTACT_FOR,FRESH_FOR,LAST_FIX_FOR,isOpenArrival,projectTrack} from './aspen-feed.js';
 
 // A transponder address and a supplemental track ID can describe the same
@@ -30,4 +30,31 @@ export function arrivalState(snapshot,epoch,active){
   }
   arrivals.sort((a,b)=>(b.seen||0)-(a.seen||0)||a.leg.scheduled-b.leg.scheduled);
   return {arrivals,lastKnown};
+}
+
+// One low-rate update can be a full minute after its predecessor. Keep the
+// user's chosen framing across this interval. The frozen silhouette is only
+// drawn in follow view and never participates in the traffic simulation.
+export const wideMarker=a=>a?.source==='last'&&!a.preview;
+export function createLastFixPreview(scene){
+  const tint=new MeshStandardMaterial({color:0x87c6d9,emissive:0x2b546c,transparent:true,opacity:.43,roughness:.85});
+  let still=null;
+  return {update(previous,pin,epoch){
+    const show=pin&&previous?.id===pin.id&&previous.seen===pin.seen&&epoch-pin.seen<=100;
+    if(!show||!previous.preview&&still){still?.removeFromParent();still=null;}
+    if(!show)return;
+    if(!still&&previous.source==='observed'&&previous.model){
+      still=previous.model.clone();
+      still.name='Last reported position';
+      still.position.copy(pin.position);
+      still.rotation.y=previous.miniYaw;
+      still.scale.setScalar(previous.miniScale);
+      still.traverse(obj=>{
+        if(obj.isMesh){obj.material=tint;obj.castShadow=false;obj.receiveShadow=false;}
+        if(obj.isPoints||obj.isLight)obj.visible=false;
+      });
+      scene.add(still);
+    }
+    if(still)pin.preview=true;
+  }};
 }

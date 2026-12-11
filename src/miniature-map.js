@@ -64,7 +64,7 @@ export function createMiniatureTracks(scene,groundTrue,groundArt){
       const turn=paintedYaw+heading,scale=.4;
       m.anchor.scale.setScalar(scale);m.anchor.rotation.y=turn;
       m.anchor.position.copy(a.position).multiplyScalar(-scale).applyAxisAngle(axis,turn).add(m.p);
-      Object.assign(m.record,a,{physicalRange: Math.hypot(a.position.x-96,a.position.z+361,a.position.y-65),position:m.p,geographic:a,miniYaw:paintedYaw,model:m.model});
+      Object.assign(m.record,a,{physicalRange: Math.hypot(a.position.x-96,a.position.z+361,a.position.y-65),position:m.p,geographic:a,miniYaw:paintedYaw,miniScale:scale,model:m.model});
       out.push(m.record);
     }
     for(const [id,m] of mounts)if(!active.has(id)){m.anchor.removeFromParent();mounts.delete(id);}

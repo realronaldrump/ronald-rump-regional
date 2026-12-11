@@ -7,6 +7,7 @@ import {createAspenTraffic} from './aspen-traffic.js';
 import {createAspenScope} from './aspen-scope.js';
 import {createAspenAmbience} from './aspen-ambience.js';
 import {icon} from './interface.js';
+import {createLastFixPreview,wideMarker} from './arrival-state.js';
 import {createAspenUI} from './aspen-ui.js';
 import {lightStudio} from './studio.js';
 import {createLighting} from './alpine-light.js';
@@ -48,13 +49,15 @@ export async function startAspen(params){
   controls.addEventListener('start',()=>{stopTour();held=true;tween=null;lastInput=performance.now();});
   controls.addEventListener('end',()=>{held=false;lastInput=performance.now();});controls.listenToKeyEvents(canvas);
   const track=key=>all.find(a=>a.id===key);
-  function collectTraffic(){
+  const preview=createLastFixPreview(scene);
+  function collectTraffic(epoch=Date.now()/1000){
     // Historical pins are selectable but never passed to scene physics, the
     // ambient engine mixer, runway occupancy, or stand assignment.
     const pins=observed.lastKnown.map(fix=>{
       const position=geo.observedProjection.project(fix,v());
       return {...fix,position};
     });
+    preview.update(track(focusId),pins.find(a=>a.id===focusId),epoch);
     all=geo.observed.concat(pins,mode==='mixed'?geo.simulated:[]);
     scopeRecords=observed.aircraft.concat(observed.lastKnown,mode==='mixed'?geo.radarSynthetic:[]);
   }
@@ -110,7 +113,7 @@ export async function startAspen(params){
     if(view==='tower'){
       targetId=id;lastInput=0;return;
     }
-    followingPin=a.source==='last';
+    followingPin=wideMarker(a);
     view='flight';focusId=id;travelBefore.copy(a.position);ui.select('');
     eventTrack=null;
     positionAt(a.position,flightOffset(a,camera.aspect),false,id);updateUrl();
@@ -247,7 +250,7 @@ export async function startAspen(params){
       return;
     }
     if(focusId&&!track(focusId)){setView('valley');}
-    if(focusId&&!held&&followingPin!==(track(focusId)?.source==='last'))follow(focusId);
+    if(focusId&&!held&&followingPin!==wideMarker(track(focusId)))follow(focusId);
     if(tween){
       const u=clamp((now-tween.at)/tween.duration,0,1),smooth=u*u*(3-2*u);const dest=(tween.id&&track(tween.id)?.position)||tween.dest;
       if(eventTrack){
@@ -285,7 +288,7 @@ export async function startAspen(params){
     if(Math.abs(camera.near-near)>.01){camera.near=near;camera.far=Math.max(1780,distance+1050);camera.updateProjectionMatrix();}
     scene.fog.near=view==='tower'?38:Math.max(50,distance-48);scene.fog.far=view==='tower'?645:scene.fog.near+(view==='flight'||view==='traffic'?925:340);
     geo.update(mode==='mixed'&&run?dt*speed:0,camera,observed.aircraft,time,view,observed.weatherState==='live'?observed.weather:null);
-    collectTraffic();
+    collectTraffic(epoch);
     move(now,dt);radar.update(epoch,scopeRecords,observed.status.state,view==='tower');
     const previousLight=scene.userData.light.phase.value;
     lighting.update(dt,mode==='mixed'?geo.time:time,scene.userData.valleyWeather.cover);

@@ -134,3 +134,30 @@ test('last-position camera shows valley context and never follows a stale model 
     assert.notEqual(nextShot([pin],null,0,null).id,pin.id);
   }finally{traffic.dispose();}
 });
+
+test('a selected arrival keeps its framing between slower reports, with no live marker or moving lights',async()=>{
+  const {createLastFixPreview,wideMarker}=await import('../src/arrival-state.js');
+  const {createMiniatureTracks}=await import('../src/miniature-map.js');
+  const scene=new Group(),project=createMiniatureTracks(scene,()=>70,()=>0);
+  const preview=createLastFixPreview(scene);
+  const {traffic,poll}=harness();
+  try{
+    await poll(raw(t,[{...flight,provider:'track'}]));
+    const [live]=project.update(traffic.aircraft);
+    const materials=[];live.model.traverse(m=>{if(m.isMesh)materials.push(m.material);});
+    await poll(raw(t+58,[],[flight]));
+    project.update(traffic.aircraft);
+    const pin=traffic.lastKnown[0];
+    const marker={...pin,position:project.project(pin,pin.position.clone())};
+    preview.update(live,marker,t+58);
+    assert.equal(wideMarker(marker),false);
+    assert.equal(traffic.aircraft.length,0);
+    assert.equal(scene.children.length,1);
+    const still=scene.children[0];
+    assert.ok(still.position.distanceTo(marker.position)<.00001);
+    still.traverse(m=>{if(m.isMesh){assert.equal(m.material.transparent,true);assert(!materials.includes(m.material));}if(m.isPoints)assert(!m.visible);});
+    preview.update(marker,null,t+60);assert.equal(scene.children.length,0);
+    const late={...marker,preview:false};preview.update(live,late,t+124);
+    assert.equal(wideMarker(late),true);assert.equal(scene.children.length,0);
+  }finally{traffic.dispose();}
+});
