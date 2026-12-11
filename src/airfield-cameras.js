@@ -8,6 +8,14 @@ export function apronPose(records){
   return {target:v(-9,1.9,18),offset:v(-23,8,-24)};
 }
 export function flightOffset(a,aspect){
+  if(a.source==='last'){
+    // Keep the airfield in context behind a location marker. A plane-sized
+    // close-up at these coordinates can put the lens inside the valley wall.
+    const radial=v(a.position.x,0,a.position.z);
+    const distance=Math.min(570,Math.max(140,radial.length()*1.3))/Math.max(.64,Math.min(aspect,1));
+    if(radial.lengthSq()<1)radial.set(-1,0,1);
+    return radial.normalize().setY(.86).normalize().multiplyScalar(distance);
+  }
   const span=a.spec?Math.max(a.spec.length,a.spec.span)*.4:13.2;
   const radius=Math.max(5.1,span*1.92)*Math.max(1,.99/aspect);
   const high=a.position.y>25;

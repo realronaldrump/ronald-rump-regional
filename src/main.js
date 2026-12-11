@@ -1,4 +1,5 @@
 import './ui.css';
+import './arrival.css';
 import {startAspen} from './aspen-app.js';
 startAspen(new URLSearchParams(location.search)).catch(error=>{
   console.error(error);const panel=document.getElementById('loading');panel.hidden=false;

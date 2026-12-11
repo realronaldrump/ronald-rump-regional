@@ -1,4 +1,6 @@
 import * as T from 'three';
+import {arrivalState,trackKey} from './arrival-state.js';
+import {privateRequest,sessionResult} from './aspen-session.js';
 import {createAspenAircraft} from './aspen-aircraft.js';
 import {airframeSpec,typeFromEquipment,verifiedPaint} from './aspen-airframes.js';
 import {feedState,projectTrack,FRESH_FOR,AIRPORT_GEO} from './aspen-feed.js';
@@ -40,7 +42,7 @@ export function observedPose(samples,epoch,delay=LOOKBACK){
     }
   }
   const out={...first,mode:next&&first!==next?'held':'observed'};
-  if(!next&&when>first.seen){
+  if(!next&&when>first.seen&&first.provider!=='track'){
     const lag=when-first.seen;out.mode='held';
     if(Number.isFinite(first.speed)&&first.speed>0&&Number.isFinite(first.heading)){
       const distance=Math.min(first.ground?55:1000,Math.min(lag,MAX_COAST)*first.speed*.514444);
@@ -56,26 +58,28 @@ export function createAspenTraffic(scene,groundHeight,options={}){
   let ended=false,lastCheck=-1e12,nextRequest=0,nextWeather=0,loading=false,checkingWx=false,failed=false,wxFailure=false;
   let snapshot=null,metar=null,lastSuccess=null,generation=0;
   const controllers=new Set();
-  const api={aircraft:[],board:[],unlocated:[],status:{state:'loading',observedAt:null,fetchedAt:null,message:'Connecting to Aspen tracker'},
+  let supplementalError=false,arrivalCheck=-Infinity,contactKey='';
+  const api={aircraft:[],board:[],unlocated:[],arrivals:[],lastKnown:[],status:{state:'loading',observedAt:null,fetchedAt:null,message:'Connecting to Aspen tracker'},
     weather:null,weatherState:'loading',airportUpdated:null,group,update,dispose};
   function ingest(data,epoch){
     if(!data||!Number.isFinite(data.now)||!Array.isArray(data.traffic?.aircraft)||!Array.isArray(data.flights))throw Error('Invalid Aspen snapshot');
     if(snapshot&&data.now<snapshot.now)return;
-    snapshot=data;lastSuccess=epoch;api.board=data.flights;api.airportUpdated=data.airportUpdated;const legs=new Map(data.flights.map(l=>[l.id,l]));
+    snapshot=data;arrivalCheck=-Infinity;lastSuccess=epoch;api.board=data.flights;api.airportUpdated=data.airportUpdated;const legs=new Map(data.flights.map(l=>[l.id,l]));
+    const keyFor=a=>trackKey(a,legs);
     if(feedState(data,epoch).state==='live'){
-      const returned=new Set(data.traffic.aircraft.filter(saneObs).map(a=>a.id));
+      const returned=new Set(data.traffic.aircraft.filter(saneObs).map(keyFor));
       for(const [id,track] of items)if(!returned.has(id)){if(track.model)group.remove(track.model);items.delete(id);}
     }
     for(const a of data.traffic.aircraft){
       if(!saneObs(a)||epoch-a.seen>FRESH_FOR||a.seen-epoch>8)continue;
-      let track=items.get(a.id);if(!track){track={samples:[],model:null,key:''};items.set(a.id,track);}
+      const id=keyFor(a);let track=items.get(id);if(!track){track={samples:[],model:null,key:''};items.set(id,track);}
       const last=track.samples.at(-1);if(last&&last.seen>a.seen)continue;
       const observation=sample(a);
       if(last&&last.seen===a.seen)track.samples[track.samples.length-1]=observation;
       else {
         // A new leg, a gap or a surface/air transition is a hard cut. Do
         // not replay an old position in place of the first usable new one.
-        if(last&&(a.seen-last.seen>MAX_BRIDGE||a.ground!==last.ground||
+        if(last&&(a.provider!==last.provider||a.seen-last.seen>MAX_BRIDGE||a.ground!==last.ground||
           (!a.ground&&Number.isFinite(a.altFt)!==Number.isFinite(last.altFt))))track.samples.length=0;
         track.latency=epoch-a.seen;
         track.samples.push(observation);if(track.samples.length>8)track.samples.shift();
@@ -83,15 +87,30 @@ export function createAspenTraffic(scene,groundHeight,options={}){
       track.leg=legs.get(a.leg)||null;
     }
   }
-  async function request(path){
+  async function request(path,init={}){
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),9500);controllers.add(ctrl);
-    try{const r=await fetcher(path,{signal:ctrl.signal,credentials:'omit',cache:'no-store'});if(!r.ok)throw Error('Source unavailable');return await r.json();}
+    try{const r=await fetcher(path,{signal:ctrl.signal,credentials:'omit',cache:'no-store',redirect:'error',...init});
+      if(!r.ok)throw Object.assign(Error('Source unavailable'),{status:r.status});return await r.json();}
     finally{clearTimeout(timer);controllers.delete(ctrl);}
   }
   async function poll(epoch){
     loading=true;const ticket=generation;
     try{
-      const payload=await request('/api/aspen-snapshot');if(ended||ticket!==generation)return;
+      let payload;
+      const session=privateRequest();
+      if(session){
+        try{
+          payload=await request('/api/aspen-owner',session);
+          if(!payload?.source?.owner)throw Error('Missing private response');
+          sessionResult(true);supplementalError=false;
+        }catch(error){
+          if(ended)return;
+          if(error.status===403)sessionResult(false);
+          supplementalError=true;payload=null;
+        }
+      }
+      if(!payload)payload=await request('/api/aspen-snapshot');
+      if(ended||ticket!==generation)return;
       ingest(payload,options.now?options.now():Date.now()/1000);failed=false;
     }catch{if(!ended)failed=true;}
     finally{loading=false;nextRequest=Math.max(epoch+8,options.now?options.now()+1:Date.now()/1000+1);}
@@ -113,7 +132,9 @@ export function createAspenTraffic(scene,groundHeight,options={}){
     if(!checkingWx&&visible&&epoch>=nextWeather)weather(epoch);
     if(Math.abs(epoch-lastCheck)<1/40)return;
     lastCheck=epoch;api.aircraft.length=0;api.unlocated.length=0;
-    api.status={...feedState(snapshot,epoch,failed),fetchedAt:lastSuccess,day:snapshot?.day||null,coverageNm:32};
+    api.status={...feedState(snapshot,epoch,failed),fetchedAt:lastSuccess,day:snapshot?.day||null,coverageNm:32,
+      owner:!!snapshot?.source?.owner,supplementalError,backupFailed:snapshot?.source?.backupFailed,
+      trackDelayed:snapshot?.source?.owner&&(!snapshot.source.trackSuccess||epoch-snapshot.source.trackSuccess>100)};
     api.weather=metar;
     if(!metar)api.weatherState=wxFailure?'offline':'loading';
     else if(epoch-metar.observedAt>7200||metar.observedAt-epoch>300)api.weatherState='stale';
@@ -129,7 +150,7 @@ export function createAspenTraffic(scene,groundHeight,options={}){
       // A fabricated height would put unmeasured traffic against these real ridges.
       if((latest.ground!==true&&!Number.isFinite(latest.altFt))||(pose.ground!==true&&!Number.isFinite(pose.altFt))){
         if(track.model)track.model.visible=false;
-        api.unlocated.push({id,callsign:latest.call||id.toUpperCase(),lat:latest.lat,lon:latest.lon,seen:latest.seen,type,source:'observed'});continue;
+        api.unlocated.push({id,callsign:latest.call||id.toUpperCase(),lat:latest.lat,lon:latest.lon,seen:latest.seen,type,source:'observed',leg:track.leg,provider:latest.provider});continue;
       }
       if(!track.model||track.key!==key){
         if(track.model)group.remove(track.model);
@@ -151,11 +172,18 @@ export function createAspenTraffic(scene,groundHeight,options={}){
       model.userData.animate(epoch,{ground:pose.ground,speed:pose.speed,gear,pitch,bank});
       const f=track.record??={};Object.assign(f,{id,callsign:latest.call||id.toUpperCase(),type,modelName:spec.name,
         spec,modelConfidence:spec.confidence,typeSource:latest.type?'ADS-B':type?'scheduled equipment':'unknown',operator,
-        source:'observed',position:model.position,heading:pose.heading,speed:pose.speed,altFt:pose.altFt,
+        source:'observed',provider:latest.provider||'adsb.fi',position:model.position,heading:pose.heading,speed:pose.speed,altFt:pose.altFt,
         ground:pose.ground,seen:latest.seen,leg:track.leg,model,interpolation:pose.mode,presentationDelay:track.delay,lat:latest.lat,lon:latest.lon});
       api.aircraft.push(f);
     }
+    const active=new Set();
+    for(const list of [api.aircraft,api.unlocated])for(const a of list)if(a.leg)active.add(a.leg.id);
+    const key=[...active].join('/');
+    if(key!==contactKey||epoch-arrivalCheck>=.5){
+      Object.assign(api,arrivalState(snapshot,epoch,active));
+      contactKey=key;arrivalCheck=epoch;
+    }
   }
-  function dispose(){ended=true;generation++;for(const ctrl of controllers)ctrl.abort();group.removeFromParent();items.clear();api.aircraft.length=0;api.board=[];}
+  function dispose(){ended=true;generation++;for(const ctrl of controllers)ctrl.abort();group.removeFromParent();items.clear();api.aircraft.length=0;api.board=[];api.arrivals=[];api.lastKnown=[];}
   return api;
 }

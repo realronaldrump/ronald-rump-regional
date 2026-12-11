@@ -2,6 +2,7 @@
 // source timestamps. The sweep is the scope's refresh indicator, not evidence
 // of a radar observation between ADS-B reports.
 import * as T from 'three';
+import {positionSource,reportAge} from './aspen-feed.js';
 import {runwayEnds} from './aspen-projection.js';
 export function createAspenScope(){
   const cv=document.createElement('canvas');cv.width=cv.height=640;const g=cv.getContext('2d',{alpha:false});
@@ -33,9 +34,9 @@ export function createAspenScope(){
       if(!a.position)continue;
       const [x,y]=pt(a.position.x,a.position.z);if(Math.hypot(x-C,y-C)>radius-2)continue;
       visible.push({x,y,a});
-      const synthetic=a.source==='simulated',col=synthetic?'#eac17a':'#9de1bf';g.fillStyle=col;g.strokeStyle=col;
+      const synthetic=a.source==='simulated',lastFix=a.source==='last',col=lastFix?'#a6b6c9':synthetic?'#eac17a':'#9de1bf';g.fillStyle=col;g.strokeStyle=col;
       for(const v of tails.get(a.id)?.points||[]){const t=pt(v.x,v.z);g.globalAlpha=.33;g.fillRect(t[0]-1.5,t[1]-1.5,3,3);}g.globalAlpha=1;
-      if(synthetic)g.strokeRect(x-3.5,y-3.5,7,7);else {g.beginPath();g.arc(x,y,3.5,0,Math.PI*2);g.fill();}
+      if(lastFix){g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.stroke();}else if(synthetic)g.strokeRect(x-3.5,y-3.5,7,7);else {g.beginPath();g.arc(x,y,3.5,0,Math.PI*2);g.fill();}
       if(a.id===selected)g.strokeRect(x-8,y-8,16,16);
       if(Number.isFinite(a.heading)&&a.speed>3){const r=a.heading*Math.PI/180;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(r)*13,y-Math.cos(r)*13);g.stroke();}
     }
@@ -44,10 +45,10 @@ export function createAspenScope(){
       const x=v.x>C+180?v.x-96:v.x+11;let y=v.y-7;
       for(const p of placed)if(Math.abs(p.x-x)<105&&Math.abs(y-p.y)<21)y=p.y+21;
       placed.push({x,y});g.strokeStyle='#59746b';g.beginPath();g.moveTo(v.x,v.y);g.lineTo(x,y+2);g.stroke();
-      g.fillStyle=v.a.source==='simulated'?'#e5be7a':'#c4e3ce';g.font='bold 18px monospace';g.fillText(v.a.callsign,x,y);
+      g.fillStyle=v.a.source==='simulated'?'#e5be7a':'#c4e3ce';g.font='bold 18px monospace';g.fillText(v.a.callsign+(v.a.source==='last'?' LAST':''),x,y);
     }
     g.restore();g.font='18px monospace';g.fillStyle='#bed0be';g.textAlign='center';g.fillText('N',C,28);g.fillText('S',C,625);g.textAlign='left';
-    g.font='14px monospace';g.fillText(ranges[ri]+' NM',12,27);g.fillText(feed==='live'?'ADS-B':feed.toUpperCase(),16,619);
+    g.font='14px monospace';g.fillText(ranges[ri]+' NM',12,27);g.fillText(feed==='live'?'TRACKS':feed.toUpperCase(),16,619);
     texture.needsUpdate=true;map.getContext('2d').drawImage(cv,0,0,512,512);
   }
   function hit(u,v){let best=null,d=48;for(const s of visible){const dist=Math.hypot(s.x-u*640,s.y-v*640);if(dist<d){best=s;d=dist;}}if(best)select(best.a);}
@@ -63,7 +64,7 @@ export function createAspenScope(){
         if(!tail){tail={at:-Infinity,points:[]};tails.set(a.id,tail);}
         if(time>tail.at){tail.points.push({x:a.position.x,z:a.position.z});tail.at=time;if(tail.points.length>6)tail.points.shift();}}
       paint(now,data,feed);const a=data.find(o=>o.id===selected);
-      document.querySelector('#radar-selection').textContent=a?[a.callsign,a.source==='simulated'?'Simulated':'ADS-B',Number.isFinite(a.altFt)?Math.round(a.altFt).toLocaleString('en-US')+' ft':null,Number.isFinite(a.speed)?Math.round(a.speed)+' kt':null].filter(Boolean).join(' · '):'';
+      document.querySelector('#radar-selection').textContent=a?[a.callsign,a.source==='simulated'?'Simulated':a.source==='last'?'Last · '+reportAge(a.seen,now):positionSource(a),Number.isFinite(a.altFt)?Math.round(a.altFt).toLocaleString('en-US')+' ft':null,Number.isFinite(a.speed)?Math.round(a.speed)+' kt':null].filter(Boolean).join(' · '):'';
     }
   };
 }
