@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {mountMiniatureTower,miniatureTowerSite} from './miniature-tower-frame.js';
+import {mountMiniatureTower,miniatureTowerSite,cabDeckTop,cabDeckBase} from './miniature-tower-frame.js';
 import {createTerminalShell,terminalShellPlan} from './terminal-shell.js';
 import {aspenPorticos} from './terminal-aspen-frontage.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -396,7 +396,7 @@ function addTower(k,signs,stone,concrete,snow){
   // Cantilevered octagonal operations cab with hot-lit desks inside smoky glazing.
   ring(11.91,1.05,.90,'#525f68',2.16);
   ring(12.36,2.63,.16,'#616e77');
-  ring(12.51,2.07,.17,'#3c4854');
+  ring((cabDeckTop+cabDeckBase)/2,2.07,cabDeckTop-cabDeckBase,'#3c4854');
   const gm=new THREE.MeshPhysicalMaterial({color:'#97b2be',metalness:.16,roughness:.27,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide,envMapIntensity:.48,clearcoat:.19,clearcoatRoughness:.33});
   const points=[],uv=[],ix=[];
   for(let i=0;i<8;i++){

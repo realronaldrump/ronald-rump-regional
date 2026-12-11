@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {towerWorldPoint,towerDraftPoint} from './miniature-tower-frame.js';
+import {towerWorldPoint,towerDraftPoint,cabFloorY,cabFinishDepth} from './miniature-tower-frame.js';
 import {consoleMarkings,cabSurfaces} from './terminal-instruments.js';
 import {Kit, TAU, canvasTexture} from './terminal-kit.js';
 
@@ -102,8 +102,8 @@ export function fitCab(terminalKit,liveRadar,liveClock=false){
   sk.draw();consoleMarkings(instrumentDesk,station);
   // Soft ceiling pool and practical task lamps remain visible from across the apron.
   const {carpet,soffit}=cabSurfaces();
-  const floor=new THREE.Mesh(new THREE.CylinderGeometry(2.02,2.02,.05,8,1,false,Math.PI/8),carpet);
-  floor.position.set(X,12.57,Z);group.add(floor);
+  const floor=new THREE.Mesh(new THREE.CylinderGeometry(2.02,2.02,cabFinishDepth,8,1,false,Math.PI/8),carpet);
+  floor.name='Tower cab carpet';floor.position.set(X,cabFloorY-cabFinishDepth/2,Z);group.add(floor);
   const ceiling=new THREE.Mesh(new THREE.CylinderGeometry(2.30,2.30,.06,8,1,false,Math.PI/8),soffit);ceiling.position.set(X,14.12,Z);group.add(ceiling);
   for(let i=0;i<8;i++){
     const a=i*TAU/8,r=1.83;

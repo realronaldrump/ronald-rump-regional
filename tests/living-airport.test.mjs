@@ -101,3 +101,10 @@ test('carved turns stay on the groomed snow over the entire descent',()=>{
     }
   }
 });
+
+test('tower carpet occupies its own layer above the structural deck',async()=>{
+  const {cabDeckBase,cabDeckTop,cabFinishDepth,cabFloorY}=await import('../src/miniature-tower-frame.js');
+  assert.ok(cabDeckTop>cabDeckBase);
+  assert.ok(cabFloorY-cabDeckTop>.04);
+  assert.equal(cabDeckTop+cabFinishDepth,cabFloorY);
+});
