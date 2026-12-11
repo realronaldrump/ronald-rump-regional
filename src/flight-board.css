@@ -1,0 +1,74 @@
+#board{
+  width:366px;max-width:calc(100vw - 2 * var(--edge));padding:0 17px 6px;
+  background:#13212bf9;scroll-padding-top:52px;font-variant-numeric:tabular-nums;
+}
+#board .board-head{
+  position:sticky;top:0;z-index:2;padding:12px 0 6px;
+  gap:8px;background:linear-gradient(#14222d 90%,#14222de0);
+}
+#board .board-head h2{flex:1;font-size:24px}
+#board .board-head .live-action{color:#dfc69f;height:32px;font-weight:500}
+#board .board-head #board-close{height:32px;width:32px;margin-right:-6px}
+#board #runway-status{margin:2px 0 4px;line-height:1.4}
+#board #weather-reading{margin:0 0 12px;font-size:11.5px;line-height:1.4}
+#flight-list{margin:10px 0 12px}
+#flight-list summary{
+  display:flex;align-items:center;cursor:pointer;list-style:none;gap:8px;
+  touch-action:manipulation;outline-offset:2px;user-select:none;
+}
+#flight-list summary::-webkit-details-marker{display:none}
+#flight-list summary:focus-visible,#flight-list button:focus-visible{outline:2px solid #e4cba7;outline-offset:-1px}
+#flight-list summary::after{
+  content:'';flex:none;width:6px;height:6px;transform:rotate(-45deg);
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;margin:0 4px 0 2px;
+}
+#flight-list details[open]>summary::after{transform:translateY(-2px) rotate(45deg)}
+.flight-group{--section-accent:#b1c4d3}
+.flight-group:is([data-group=arrivals],[data-group=arrived]){--section-accent:#a4d8c1}
+.flight-group:is([data-group=departures],[data-group=departed]){--section-accent:#a8cff5}
+.flight-group[data-group=simulated]{--section-accent:#e6c696}
+.flight-group:is([data-group=diverted],[data-group=canceled]){--section-accent:#efb5a9}
+.flight-group>summary{
+  padding:0 9px;min-height:37px;margin:5px -6px 0;background:#263743;
+  border-radius:4px;color:#ebf0ef;font:600 16px/1.15 'Barlow Semi Condensed',sans-serif;
+}
+.flight-group>summary:hover{background:#324553}
+#flight-list .group-icon{display:flex;color:var(--section-accent)}
+.flight-group:is([data-group=arrivals],[data-group=arrived]) .group-icon{transform:rotate(116deg)}
+.flight-group:is([data-group=departures],[data-group=departed]) .group-icon{transform:rotate(61deg)}
+.flight-group .group-title{flex:1}
+.flight-group .group-count{color:var(--section-accent);font:500 13px Barlow,sans-serif}
+#flight-list .board-flight{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
+  gap:10px;padding:9px 3px;min-height:51px;width:100%;text-align:left;
+  border-top:1px solid #96b3c022;color:#dbe4e7;
+}
+#flight-list .board-flight:first-child{border-top-color:transparent}
+#flight-list button.board-flight:hover{background:#263a48}
+#flight-list .board-flight.is-delayed .board-time{color:#f4ca89}
+.board-flight strong,.board-flight small,.board-time{display:block}
+.board-flight strong{font-size:14px;font-weight:500;line-height:1.18;overflow-wrap:anywhere}
+.board-flight small{font-size:12px;line-height:1.25;color:#a9bdc8;margin-top:2px}
+.board-flight .board-meta{text-align:right;max-width:116px}
+.board-flight .board-time{font-size:13px;line-height:1.2;white-space:nowrap}
+.board-flight .board-source{font-size:11.5px}
+.board-flight.selectable strong{color:#f3f5f1}
+.board-flight.selectable .board-source{color:var(--section-accent)}
+.board-flight.selectable .board-source::after{
+  content:'';display:inline-block;margin:0 2px 1px 5px;width:5px;height:5px;
+  transform:rotate(-45deg);border-right:1px solid currentColor;border-bottom:1px solid currentColor;
+}
+.board-flight.last-fix .board-source{color:#aec8db}
+.board-flight.is-delayed:not(.selectable):not(.last-fix) .board-source{color:#f4ca89}
+.flight-more>summary{min-height:32px;padding:0 4px;color:var(--section-accent);font:500 12px Barlow,sans-serif;border-top:1px solid #96b3c022}
+.flight-more>summary:hover{text-decoration:underline}
+.flight-more .group-count{display:none}
+#board #live-board-foot{padding:0 2px 5px}
+@media(max-width:550px){
+  #board{padding:0 13px 6px;max-height:calc(100dvh - 145px)}
+  #board .board-head h2{font-size:22px}
+  .flight-group>summary{min-height:40px}
+  .flight-more>summary{min-height:36px}
+  #flight-list .board-flight{gap:6px}
+}
+@media(max-height:540px){#board{max-height:calc(100dvh - 70px)}}

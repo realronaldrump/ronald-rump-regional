@@ -1,9 +1,5 @@
-#board .arrival-wait{display:flex;border-top:1px solid var(--line);padding:11px 0 11px 12px;position:relative}
-#board .arrival-wait::before{content:"";position:absolute;left:0;top:14px;bottom:13px;border-left:2px solid #90a9bd}
-#board .arrival-wait small{line-height:1.45}
-#board .source-badge{max-width:58px;line-height:1.25;text-align:right}
 #board .coverage-health{font-size:11px;color:#a8bbc9;line-height:1.4;padding:3px 0 8px}
-#board .last-fix,#nearby.last-fix,#nearby.last-fix i,.track-chip.last-fix{color:#c2d7e8}
+#nearby.last-fix,#nearby.last-fix i,.track-chip.last-fix{color:#c2d7e8}
 #nearby.last-fix,.track-chip.last-fix{border:1px dashed #a2bdcd99;background:#162536f2}
 .track-chip.last-fix::before{content:"";position:absolute;top:calc(100% + 13px);left:50%;width:8px;height:8px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #c2d7e8;box-shadow:0 0 0 1px #132331}
 @media(max-width:550px){#nearby.last-fix span{max-width:95px;font-size:11px}#nearby.last-fix i{display:none}}

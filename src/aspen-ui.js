@@ -1,4 +1,5 @@
 import {icon} from './interface.js';
+import {createFlightBoard} from './flight-board.js';
 import {positionSource,reportAge} from './aspen-feed.js';
 const $=s=>document.querySelector(s);
 const timeFormat=new Intl.DateTimeFormat('en-US',{timeZone:'America/Denver',hour:'numeric',minute:'2-digit',hour12:true});
@@ -28,28 +29,28 @@ export function createAspenUI(actions){
   $('#orbit').onclick=()=>$('#orbit').setAttribute('aria-pressed',String(actions.orbit()));
   $('#speed').onclick=()=>{$('#speed').textContent=actions.speed()+'×';};$('#speed').title='Simulated traffic speed';
   $('#play').onclick=()=>{const run=actions.play();$('#play').innerHTML=icon(run?'pause':'play');$('#play').title=run?'Pause simulated traffic':'Resume simulated traffic';$('#play').setAttribute('aria-label',$('#play').title);};
-  const frame=element('button','live-action','Frame traffic');frame.onclick=()=>{actions.frame();open(false);};foot.append(frame);
+  const frame=element('button','live-action','Frame traffic');frame.onclick=()=>{actions.frame();open(false);};document.querySelector('.board-head').insertBefore(frame,$('#board-close'));
   const health=element('div','coverage-health');
   foot.append(health);
-  const schedule=element('details'),summary=element('summary','','Airport schedule'),list=element('div');schedule.append(summary,list);foot.append(schedule);
+  const updateBoard=createFlightBoard(pane,id=>{actions.follow(id);open(false);});
   const episodes=element('details'),which=element('summary','','Jump to an event');episodes.append(which);
   for(const [title,event] of [['Moving squall','squall'],['Runway snow removal','plow'],['Baggage belt repair','sorter'],['Electric tug changeover','tug'],['Aircraft deicing','wing'],['Apron traces','tracks']]){const choice=link(title,'?mode=mixed&event='+event);choice.onclick=e=>{e.preventDefault();open(false);actions.jump(event);};episodes.append(choice);}
   foot.append(episodes,link('Open Aspen Flight Tracker ↗','https://ase-flight-tracker.vercel.app'));
   const credit=element('div','source-credit');
   for(const [label,url] of [['adsb.fi','https://adsb.fi/'],['adsb.lol','https://www.adsb.lol/'],['ODbL','https://opendatacommons.org/licenses/odbl/1-0/'],['FAA','https://www.faa.gov/flight_deck/ase'],['USGS 3DEP','https://www.usgs.gov/3d-elevation-program'],['© OpenStreetMap contributors','https://www.openstreetmap.org/copyright']])credit.append(link(label,url));
   foot.append(credit);const attribution=element('div');attribution.id='data-attribution';attribution.append(link('© OpenStreetMap','https://www.openstreetmap.org/copyright'),document.createTextNode(' · USGS 3DEP'));$('#atlas').append(attribution);
-  let lastBoard='',lastSchedule='',lastWx=null,lastWxState='',cache=new Map(),mode='real';
+  let lastWx=null,lastWxState='',mode='real';
   const tags=new Map(),nearby=$('#nearby');
   nearby.onclick=()=>{if(!nearby.dataset.id){open(true);return;}actions.follow(nearby.dataset.id);open(false);};
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches('input,textarea'))return;
     if(e.key==='Escape')open(false);if(/^[1-5]$/.test(e.key))nav.find(b=>b.getAttribute('aria-keyshortcuts')===e.key).click();
-    if(e.code==='Space'&&mode==='mixed'&&!e.target.closest('button')){e.preventDefault();$('#play').click();}
+    if(e.code==='Space'&&mode==='mixed'&&!e.target.closest('button,summary')){e.preventDefault();$('#play').click();}
   });
   return {
     setMode(value){
       mode=value;$('#scene-source').textContent=value==='real'?'ASE · Real only':'ASE · Mixed traffic';modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.source===value)));
-      $('#traffic-switch').title=value==='real'?'Reported aircraft only':'Reported aircraft and simulated airport operations';$('.transport').hidden=value==='real';$('.field-tools').classList.toggle('live-only',value==='real');lastBoard='';
+      $('#traffic-switch').title=value==='real'?'Reported aircraft only':'Reported aircraft and simulated airport operations';$('.transport').hidden=value==='real';$('.field-tools').classList.toggle('live-only',value==='real');
       if(value==='real'){for(const [key,el] of tags){if(el.classList.contains('simulated')){el.remove();tags.delete(key);}}}
     },
     select(view){
@@ -137,45 +138,7 @@ export function createAspenUI(actions){
         status.owner?(status.trackDelayed?'Private track feed delayed':'Private tracks enabled'):null,
         status.degraded?'Primary ADS-B delayed':null,status.backupFailed?'Backup ADS-B delayed':null,
         'For visualization only'].filter(Boolean).join(' · ');
-      const key=records.map(a=>[a.id,a.callsign,a.type,a.ground,a.phase,a.source,a.provider,a.leg?.id,a.source==='last'?a.seen:''].join('/')).join('|')+
-        '|'+feed.unlocated.map(a=>[a.id,a.provider,a.callsign].join('/')).join('|')+status.state+mode+
-        waiting.map(a=>[a.leg.id,a.call,a.seen,a.eta,a.leg.status].join('/')).join('|');
-      if(lastBoard!==key){
-        const focused=pane.contains(document.activeElement)?document.activeElement.dataset.track:null;
-        cache=new Map(records.map(a=>[a.id,a]));pane.replaceChildren();
-        const addTrack=a=>{
-          const button=element('button'),ico=element('i'),text=element('span','flight-copy');
-          const last=a.source==='last',sim=a.source==='simulated';
-          const kind=sim?'Sim':last?'Last fix':positionSource(a);
-          button.dataset.track=a.id;ico.innerHTML=icon('plane');
-          const details=[a.leg?fmtLeg(a.leg):null,last?'Seen '+fmtTime(a.seen):
-            [a.type,a.modelName].filter(Boolean).join(' · ')||'Unidentified aircraft',last?null:a.phase||(a.ground?'Ground':'Airborne')];
-          text.append(element('strong','',a.callsign),element('small','',details.filter(Boolean).join(' · ')));
-          const badge=element('span','source-badge'+(sim?' synthetic':last?' last-fix':''),kind);
-          button.append(ico,text,badge);
-          button.onclick=()=>{if(cache.has(a.id)){actions.follow(a.id);open(false);}};pane.append(button);
-        };
-        for(const a of inbound)addTrack(a);
-        for(const {leg,call,seen,eta} of waiting){
-          const row=element('div','arrival-wait'),text=element('span','flight-copy');
-          const time=eta?'Est. '+fmtTime(eta):'Sched. '+fmtTime(leg.scheduled);
-          const title=call===leg.carrier+leg.number?fmtLeg(leg):call+' · '+fmtLeg(leg);
-          text.append(element('strong','',title),element('small','',(seen?'Last report '+fmtTime(seen):'No position')+' · '+time));
-          row.append(text);pane.append(row);
-        }
-        if(!records.length&&!waiting.length&&!feed.unlocated.length)pane.append(element('div','flight-empty',status.state==='live'?'No fresh aircraft positions.':status.message));
-        for(const a of feed.unlocated)pane.append(element('div','schedule-line',a.callsign+' · '+positionSource(a)+' · altitude unavailable'));
-        for(const a of records)if(a.leg?.direction!=='A')addTrack(a);
-        if(focused)Array.from(pane.children).find(b=>b.dataset.track===focused)?.focus({preventScroll:true});
-        lastBoard=key;
-      }
-      const skey=feed.board.map(r=>r.id+r.status+(r.estimate?.time||'')+(r.scheduled<epoch-2700)).join('/');
-      if(lastSchedule!==skey){list.replaceChildren();const sorted=feed.board.slice().sort((a,b)=>(a.scheduled<epoch-2700)-(b.scheduled<epoch-2700)||a.scheduled-b.scheduled);
-        summary.textContent='Airport schedule · '+sorted.length;
-        for(const l of sorted){const row=element('div','schedule-line');
-          const id=l.carrier+' '+l.number;row.append(element('span','',id+' '+(l.direction==='A'?'←':'→')+' '+l.other),element('small','',fmtTime(l.scheduled)+' · '+(l.status||'Scheduled')));list.append(row);}
-        lastSchedule=skey;
-      }
+      updateBoard(feed,records,epoch);
     }
   };
 }
