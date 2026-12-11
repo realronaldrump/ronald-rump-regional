@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Runway pavement coverage</title>
+<pre id="result">Checking pavement…</pre>
+<script type="module">
+import {Scene} from 'three';
+import {createAirfield} from '../src/airfield.js';
+import {projectAspen} from '../src/aspen-projection.js';
+import {projectPlan} from '../src/miniature-map.js';
+
+try {
+  const field=await fetch('/aspen/field.json').then(r=>r.json());
+  const connectors=field.features.filter(f=>f.kind==='taxiway'&&/^A[1-9]$/.test(f.name))
+    .map(f=>({name:f.name,path:f.points.map(p=>projectPlan(...projectAspen(...p)))}));
+  const {layout,pavementMaterial}=createAirfield(new Scene(),connectors);
+  const image=pavementMaterial.map.image,ctx=image.getContext('2d'),pixels=ctx.getImageData(0,0,image.width,image.height).data;
+  const scale=image.width/200;
+  const alpha=(x,z)=>pixels[(Math.floor((x+100)*scale)+Math.floor((z+11)*scale)*image.width)*4+3];
+  let holes=0;
+  for(let x=-92;x<=92;x+=.05)for(let z=-6.4;z<=.4;z+=.05)if(alpha(x,z)<250)holes++;
+  if(holes)throw Error(holes+' non-opaque samples inside the runway');
+  for(const c of layout.mapped){
+    for(let i=1;i<c.path.length;i++){
+      const [ax,az]=c.path[i-1],[bx,bz]=c.path[i],length=Math.hypot(bx-ax,bz-az);
+      if(length===0)continue;
+      for(let j=0;j<=100;j++)for(const across of [-.45,0,.45]){
+        const x=ax+(bx-ax)*j/100-(bz-az)*across/length;
+        const z=az+(bz-az)*j/100+(bx-ax)*across/length;
+        if(alpha(x,z)<250)throw Error(c.name+' is discontinuous at '+x+', '+z);
+      }
+    }
+  }
+  if(alpha(80,-8)!==0)throw Error('Pavement extends into the unpaved shoulder');
+  document.querySelector('#result').textContent='PASS';
+} catch(error) {
+  document.querySelector('#result').textContent='FAIL: '+error.message;
+}
+</script>

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.DS_Store
+.vercel
+.env*
+
+# Keep local captures out of releases unless explicitly selected.
+previews/

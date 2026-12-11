@@ -1,0 +1,18 @@
+Aspen/Pitkin County Airport (ASE/KASE), Colorado
+
+Elevation data: U.S. Geological Survey 3D Elevation Program (3DEP).
+Source datasets recorded by the ASE Flight Tracker terrain build: CO_CONMGaps_D24 and 1/3 arc-second.
+https://www.usgs.gov/3d-elevation-program
+airfield.i16, valley.i16 and horizon.i16 are little-endian signed decimeters above 2,300 meters MSL.
+terrain.json describes the three regularly sampled grids.
+
+Mapped airport pavement, buildings, roads, waterways and parking: © OpenStreetMap contributors, available under the Open Database License (ODbL).
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+field.json is the numeric airport-area extract packaged with ASE Flight Tracker; it is distributed under the same license.
+Runway dimensions and field identification: FAA airport diagram, Aspen/Pitkin County/Sardy Field.
+https://www.faa.gov/aero_docs/dtpp/2612/05889AD.PDF
+
+Materials, snow cover, trees, markings, buildings' three-dimensional appearance and night lighting are procedural renderings. No aerial imagery or photographs are included.
+surface-tags.json retains surface, tunnel, bridge, lane and waterway tags for corresponding feature indices from the same OSM extract, including the buried drainage crossings. © OpenStreetMap contributors, ODbL.
+apron-masts.json and field-fixtures.json preserve mapped lighting mast, wind cone, gate, holding-position and navigation-aid positions from the same OSM extract. © OpenStreetMap contributors, ODbL. Unrecorded mast heights, paint, stands, plants, equipment and vehicles are illustrative.

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#101921" />
+<meta name="description" content="A working, hand-built-in-code miniature of Aspen/Pitkin County Airport, with live aircraft, an operating terminal cutaway and a mountain snow crew." />
+<title>Aspen/Pitkin County Airport · ASE</title>
+<link rel="icon" type="image/svg+xml" href="./field-atlas.svg" />
+</head>
+<body>
+<main id="atlas">
+  <canvas id="scene" tabindex="0" aria-label="Interactive three-dimensional mountain airport. Drag to orbit, scroll or pinch to zoom, or use the camera viewpoints below."></canvas>
+  <header>
+    <div class="identity"><img src="./field-atlas.svg" alt="" width="45" height="45"/><div><h1>Aspen/Pitkin County</h1><div class="location">ASE · Sardy Field <b>·</b> <span title="FAA field elevation above mean sea level">7,838 ft MSL</span></div></div></div>
+    <div class="header-actions">
+      <div id="conditions"><i data-icon="twilight"></i><div><strong id="temperature" aria-label="Loading KASE temperature">—°F</strong><small><time id="clock" title="Current time in Aspen"></time><span id="time-zone"></span></small></div></div>
+      <button id="board-toggle" aria-expanded="false" aria-controls="board" aria-label="Flight board" title="Flight board"><i class="status-dot"></i><span>Flights</span><i data-icon="board"></i></button>
+      <button class="icon-btn" id="fullscreen" title="Enter full screen" aria-label="Enter full screen"><i data-icon="expand"></i></button>
+    </div>
+  </header>
+  <div id="traffic-switch" hidden aria-label="Air traffic source"><button data-source="real" aria-pressed="true">Real only</button><button data-source="mixed" aria-pressed="false">Mixed</button><button id="light" title="Change lighting"></button></div>
+  <button id="nearby" hidden><i data-icon="plane"></i><span></span><small></small></button>
+  <div id="track-tags" aria-label="Aircraft in view"></div>
+  <aside id="board" hidden aria-label="Live flight board">
+    <div class="board-head"><h2>Flight board</h2><button id="board-close" class="icon-btn" aria-label="Close flight board"><i data-icon="close"></i></button></div>
+    <div id="runway-status"></div><div id="weather-reading"></div><div id="flight-list"></div>
+    <div id="live-board-foot"></div>
+  </aside>
+  <section id="tower-instruments" aria-label="Tower instruments" hidden>
+    <div class="tower-strip"><button id="tune" class="radio-frequency" title="Switch between tower and ground" aria-label="Switch channel, tower 118.85 MHz"><i id="radio-rx"></i><span>118.85</span></button>
+      <button id="listen" aria-label="Tower audio" title="Tower audio" aria-pressed="false"><i data-icon="speaker"></i></button>
+      <button id="scope-open" aria-controls="radar-drawer" aria-expanded="true"><i data-icon="scope"></i>Radar</button></div>
+    <div id="radar-drawer"><canvas id="radar-scope" aria-label="Live north-up radar. Select an aircraft echo to track it from the tower."></canvas>
+      <div class="radar-keys"><button id="radar-range" title="Change radar range">0.25 NM</button><button id="radar-target" title="Track next radar target">Track <span aria-hidden="true">›</span></button></div>
+      <div id="radar-selection"></div></div>
+    <div id="radio-caption" hidden></div>
+  </section>
+  <div id="loading" role="status"><span></span><small>Loading terrain</small></div>
+  <div id="view-note" aria-live="polite"></div>
+  <div id="levels" role="group" aria-label="Terminal cameras" hidden>
+    <button data-level="terminal">Cutaway</button>
+    <button data-level="departures">Curb</button>
+    <button data-level="checkin">Check-in</button>
+    <button data-level="baggage">Bags</button>
+    <button data-level="utilities">Plant</button>
+  </div>
+  <div class="field-tools">
+    <span id="scene-source"></span>
+    <button id="tour" aria-pressed="false" title="Tour the airport and follow nearby flights"><i data-icon="film"></i>Tour</button>
+    <button id="orbit" aria-pressed="true" aria-label="Automatic orbit" title="Automatic orbit"><i data-icon="orbit"></i><b></b></button>
+    <div id="compass" aria-label="Camera bearing"><b>N</b><div><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 21 22 16 18Z" fill="#e3c191"/><path d="M16 2 11 22 16 18Z" fill="#a48e71"/><path d="M16 28 11 22 16 18 21 22Z" fill="#74828c"/></svg></div></div>
+  </div>
+  <footer>
+    <div class="cameras"><nav aria-label="Camera viewpoints">
+      <button data-view="valley" aria-pressed="true"><i data-icon="mountains"></i><span>Valley</span></button>
+      <button data-view="runway"><i data-icon="runway"></i><span>Runway</span></button>
+      <button data-view="terminal"><i data-icon="terminal"></i><span>Terminal</span></button>
+      <button data-view="apron" title="Aircraft stands"><i data-icon="plane"></i><span>Apron</span></button>
+      <button data-view="tower" title="First-person control tower"><i data-icon="tower"></i><span>Tower</span></button>
+    </nav></div>
+    <div class="transport"><div class="transport-controls"><button id="play" aria-label="Pause simulation" title="Pause simulation"><i data-icon="pause"></i></button><button id="speed" title="Change simulation speed" aria-label="Change simulation speed, currently 1 times">1×</button></div></div>
+  </footer>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>
